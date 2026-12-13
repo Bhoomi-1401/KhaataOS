@@ -31,12 +31,30 @@ def festival_date(dates, today, kind):
                 return d
     return None
 
+MONTHS = ["jan", "feb", "mar", "apr", "may", "jun",
+          "jul", "aug", "sep", "oct", "nov", "dec"]
+
+def named_date(word, today, kind):
+    parts = word.split()
+    if len(parts) != 2 or not parts[0].isdigit() or parts[1][:3] not in MONTHS:
+        return None
+    month = MONTHS.index(parts[1][:3]) + 1
+    step = 1 if kind == "due" else -1
+    for year in (today.year, today.year + step):
+        try:
+            d = date(year, month, int(parts[0]))
+        except ValueError:   # e.g. 30 feb
+            continue
+        if (kind == "due" and d >= today) or (kind != "due" and d <= today):
+            return d
+    return None
+
 def get_date(word, today, kind):
     word = word.lower().strip()
     if word in NAMES:
         dates = festival_list(NAMES[word], today.year)
         return festival_date(dates, today, kind)
-    return relative_date(word, today, kind)
+    return relative_date(word, today, kind) or named_date(word, today, kind)
 
 if __name__ == "__main__":
     today = date(2026, 12, 14)
