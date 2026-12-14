@@ -1,4 +1,5 @@
 import json
+import re
 from datetime import date
 import ollama
 from dates import get_date
@@ -9,13 +10,48 @@ SYSTEM = """You extract ledger entries from a shopkeeper's Hinglish message.
 Return ONLY JSON: {"entries": [{"person": str, "amount": number, "type": "new_debt" or "payment", "taken_on": str or null, "due": str or null}]}
 Rules:
 - amount is a number in rupees (dedh hazar = 1500, 2k = 2000).
+- Hindi numbers: gyarah sau = 1100, barah sau = 1200, pandra sau = 1500, dhai hazar = 2500.
 - taken_on: when the money was taken or paid. due: when it must be returned.
-- For both, COPY only the date words (aaj, kl, diwali, 15 dec). Never calculate a date.
-- If several due dates, return one entry for each.
+- For both, COPY only the date words. Never calculate a date.
+- A date followed by "tak", "tkk" or "pe dega" is ONLY a due date, never taken_on.
+- If a total is returned in parts, make one entry per part, using the PART amount, not the total. The parts add up to the total.
 - If not mentioned, use null. Do not guess.
-Example: "sita ne 300 liye aaj, holi tak degi"
-{"entries": [{"person": "sita", "amount": 300, "type": "new_debt", "taken_on": "aaj", "due": "holi"}]}
+{"entries": [{"person": "sita", "amount": 400, "type": "new_debt", "taken_on": "aaj", "due": "holi"}, {"person": "sita", "amount": 500, "type": "new_debt", "taken_on": "aaj", "due": "dussehra"}]}
 """
+
+FILLER = {"tak", "tkk", "the", "ko", "pe"}
+SPELLINGS = {"diwaali": "diwali", "deepawali": "diwali"}
+PAID = r"\b(diye|diya|lautaye|lautaya|wapas kiye|wapas kiya)\b"
+
+def tidy(entry, text):
+    text = text.lower()
+    for wrong, right in SPELLINGS.items():
+        text = text.replace(wrong, right)
+
+    for field in ("taken_on", "due"):
+        if entry.get(field):
+            words = [w for w in entry[field].lower().split() if w not in FILLER]
+            word = " ".join(words)
+            word = SPELLINGS.get(word, word)
+            # keep it only if the sentence really says it
+            entry[field] = word if word and word in text else None
+
+    # "rakhi tak" means it is a due date
+    taken = entry.get("taken_on")
+    if taken and re.search(rf"\b{re.escape(taken)}\s+(tak|tkk|pe)\b", text):
+        entry["due"] = entry.get("due") or taken
+        entry["taken_on"] = None
+
+    entry["type"] = "payment" if re.search(PAID, text) else "new_debt"
+
+def drop_total(entries):
+    # remove an entry that is just the total of the other parts
+    if len(entries) >= 3:
+        total = sum(e["amount"] for e in entries)
+        for e in entries:
+            if e["amount"] * 2 == total:
+                return [x for x in entries if x is not e]
+    return entries
 
 def extract(text):
     reply = ollama.chat(
@@ -26,8 +62,12 @@ def extract(text):
         ],
         format="json",
         think=False,
+        options={"temperature": 0},
     )
-    return json.loads(reply["message"]["content"])
+    result = json.loads(reply["message"]["content"])
+    for entry in result["entries"]:
+        tidy(entry, text)
+    return result
 
 def extract_and_resolve(text):
     result = extract(text)

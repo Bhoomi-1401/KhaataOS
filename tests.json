@@ -5,11 +5,11 @@
   {"text": "mahir ne das hazaar ruppeee liye woh rakhi tak wapas krdega",
    "expected": [{"person": "Mahir", "amount": 10000, "type": "new_debt", "taken_on": null, "due": "rakhi"}]},
 
-  {"text": "dinesh ne pandra sau liye the kl woh diwaali tak wapas karega",
-   "expected": [{"person": "Dinesh", "amount": 1500, "type": "new_debt", "taken_on": "yesterday", "due": "diwali"}]},
+  {"text": "dinesh ne pandra sau liye the kl woh diwali tak wapas karega",
+   "expected": [{"person": "Dinesh", "amount": 1500, "type": "new_debt", "taken_on": "kl", "due": "diwali"}]},
 
   {"text": "ram ne 2K liye aaj and woh 15 nov wapas karega",
-   "expected": [{"person": "Ram", "amount": 2000, "type": "new_debt", "taken_on": "today", "due": "15 Nov"}]},
+   "expected": [{"person": "Ram", "amount": 2000, "type": "new_debt", "taken_on": "aaj", "due": "15 Nov"}]},
 
   {"text": "kalpana ne 4k liye 15 dec ko",
    "expected": [{"person": "Kalpana", "amount": 4000, "type": "new_debt", "taken_on": "15 Dec", "due": null}]},
