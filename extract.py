@@ -16,6 +16,7 @@ Rules:
 - A date followed by "tak", "tkk" or "pe dega" is ONLY a due date, never taken_on.
 - If a total is returned in parts, make one entry per part, using the PART amount, not the total. The parts add up to the total.
 - If not mentioned, use null. Do not guess.
+Example: "sita ne 900 liye aaj, 400 holi tak aur 500 dussehra tak degi"
 {"entries": [{"person": "sita", "amount": 400, "type": "new_debt", "taken_on": "aaj", "due": "holi"}, {"person": "sita", "amount": 500, "type": "new_debt", "taken_on": "aaj", "due": "dussehra"}]}
 """
 
@@ -44,6 +45,13 @@ def tidy(entry, text):
 
     entry["type"] = "payment" if re.search(PAID, text) else "new_debt"
 
+def share_taken_on(entries):
+    # parts of the same loan were taken on the same day
+    for e in entries:
+        for other in entries:
+            if not e.get("taken_on") and other["person"] == e["person"]:
+                e["taken_on"] = other.get("taken_on")
+
 def drop_total(entries):
     # remove an entry that is just the total of the other parts
     if len(entries) >= 3:
@@ -67,6 +75,8 @@ def extract(text):
     result = json.loads(reply["message"]["content"])
     for entry in result["entries"]:
         tidy(entry, text)
+    share_taken_on(result["entries"])
+    result["entries"] = drop_total(result["entries"])
     return result
 
 def extract_and_resolve(text):

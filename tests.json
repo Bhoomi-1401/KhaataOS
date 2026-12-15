@@ -17,5 +17,11 @@
   {"text": "suresh ne 10k liye 16 dec ko toh 5k usko 15 jan tkk and 5k 15 feb tkk wapas krna h",
    "expected": [
      {"person": "Suresh", "amount": 5000, "type": "new_debt", "taken_on": "16 Dec", "due": "15 Jan"},
-     {"person": "Suresh", "amount": 5000, "type": "new_debt", "taken_on": "16 Dec", "due": "15 Feb"}]}
+     {"person": "Suresh", "amount": 5000, "type": "new_debt", "taken_on": "16 Dec", "due": "15 Feb"}]},
+
+  {"text": "ramesh ne 500 wapas diye aaj",
+   "expected": [{"person": "Ramesh", "amount": 500, "type": "payment", "taken_on": "aaj", "due": null}]},
+
+  {"text": "geeta ne gyarah sau lautaye kl",
+   "expected": [{"person": "Geeta", "amount": 1100, "type": "payment", "taken_on": "kl", "due": null}]}
 ]
