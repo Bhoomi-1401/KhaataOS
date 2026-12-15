@@ -6,13 +6,13 @@ NAMES = {"diwali": "Diwali", "holi": "Holi",
          "rakhi": "Raksha Bandhan", "dussehra": "Dussehra"}
 
 def relative_date(word, today, kind):
-    if word == "aaj":
-        return today
-    if word == "kl":
-        if kind == "due":
-            return today + timedelta(days=1)
-        return today - timedelta(days=1)
-    return None
+    days = {"aaj": 0, "kl": 1, "kal": 1, "parso": 2, "parson": 2}
+    if word not in days:
+        return None
+    n = days[word]
+    if kind == "due":
+        return today + timedelta(days=n)
+    return today - timedelta(days=n)
 
 def festival_list(name, year):
     india = holidays.India(years=range(year - 1, year + 3),
