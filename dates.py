@@ -49,16 +49,41 @@ def named_date(word, today, kind):
             return d
     return None
 
+import re
+
+NUMBER_WORDS = {"ek": 1, "do": 2, "teen": 3, "char": 4,
+                "paanch": 5, "saat": 7, "das": 10}
+
+COUNTED = re.compile(
+    r"^(\d+|ek|do|teen|char|paanch|saat|das)\s+(din|hafte|hafta)\s+(baad|bad|mein|me|pehle)$"
+)
+
+def counted_date(word, today, kind):
+    m = COUNTED.match(word)
+    if not m:
+        return None
+    number, unit, direction = m.groups()
+    n = int(number) if number.isdigit() else NUMBER_WORDS[number]
+    if unit != "din":              # hafte / hafta = weeks
+        n *= 7
+    if direction == "pehle":       # "3 din pehle" = in the past
+        return today - timedelta(days=n)
+    if kind == "due":              # "5 din baad" only makes sense for a due date
+        return today + timedelta(days=n)
+    return None
+
 def get_date(word, today, kind):
     word = word.lower().strip()
     if word in NAMES:
         dates = festival_list(NAMES[word], today.year)
         return festival_date(dates, today, kind)
-    return relative_date(word, today, kind) or named_date(word, today, kind)
+    return (relative_date(word, today, kind)
+            or counted_date(word, today, kind)
+            or named_date(word, today, kind))
 
 if __name__ == "__main__":
     today = date(2026, 12, 14)
-    print(get_date("kl", today, "taken_on"))
-    print(get_date("kl", today, "due"))
-    print(get_date("diwali", today, "due"))
-    print(get_date("holi", today, "due"))
+    print(get_date("5 din baad", today, "due"))        # ?
+    print(get_date("2 hafte baad", today, "due"))      # ?
+    print(get_date("do din mein", today, "due"))       # ?
+    print(get_date("3 din pehle", today, "taken_on"))  # ?
