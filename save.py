@@ -21,17 +21,14 @@ def add_debt(conn, entry):
     return "Debt saved."
 
 def add_payment(conn, entry):
-    customer_id = find_customer(conn, entry["person"])
-    if customer_id is None:
-        return "No such customer. Payment not saved."
-
+    
     # unpaid debts, earliest due date first, no-due-date last
     debts = conn.execute(
         """
         SELECT d.debt_id, d.total_amount - COALESCE(SUM(p.amount), 0) AS remaining
         FROM debts d
-        LEFT JOIN payments p ON p.debt_id = d.debt_id
-        WHERE d.customer_id = ?
+        LEFT JOIN payments p ON p.debt_id = d.debt_id AND p.deleted = 0
+        WHERE d.customer_id = ? AND d.deleted = 0
         GROUP BY d.debt_id
         HAVING remaining > 0
         ORDER BY d.due_date IS NULL, d.due_date, d.debt_id
