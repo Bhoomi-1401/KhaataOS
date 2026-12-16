@@ -1,0 +1,72 @@
+import asyncio
+import os
+import sys
+
+import ollama
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+MODEL = "qwen3:8b"
+SYSTEM = (
+    "You are an assistant for a shopkeeper's udhaar khata. "
+    "Always use the tools to get real data and never guess amounts or names. "
+    "Reply in Hinglish written in English letters (Roman script), never in Devanagari. "
+    "Keep it to one or two short sentences. "
+    "'total' is the original amount of a debt and 'remaining' is what is still owed. "
+    "Always report 'remaining' as the amount owed. "
+    "Use the 'timing' field to say whether a debt is late or when it is due. "
+    "You cannot save or change entries; if asked to, say so."
+)
+
+
+async def ask(question):
+    log = []
+    params = StdioServerParameters(
+        command=sys.executable, args=["khaata_server.py"],
+        env=dict(os.environ), cwd=HERE,
+    )
+    async with stdio_client(params) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+
+            listing = await session.list_tools()
+            tools = [{
+                "type": "function",
+                "function": {"name": t.name, "description": t.description,
+                             "parameters": t.inputSchema},
+            } for t in listing.tools]
+
+            messages = [
+                {"role": "system", "content": SYSTEM},
+                {"role": "user", "content": question},
+            ]
+
+            answer = ""
+            for _ in range(5):
+                response = ollama.chat(model=MODEL, messages=messages,
+                                       tools=tools, think=False)
+                messages.append(response.message)
+                if not response.message.tool_calls:
+                    answer = (response.message.content or "").strip()
+                    break
+                for call in response.message.tool_calls:
+                    args = dict(call.function.arguments)
+                    result = await session.call_tool(call.function.name, args)
+                    text = "\n".join(p.text for p in result.content)
+                    log.append(f"{call.function.name}({args})")
+                    messages.append({"role": "tool",
+                                     "tool_name": call.function.name,
+                                     "content": text})
+
+    return answer or "Samajh nahi aaya, dobara poochhiye.", log
+
+
+if __name__ == "__main__":
+    while True:
+        q = input("\nSawaal (q to quit): ")
+        if q.strip().lower() == "q":
+            break
+        answer, log = asyncio.run(ask(q))
+        print("  [tools]", ", ".join(log) or "none")
+        print(answer)
