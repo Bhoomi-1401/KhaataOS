@@ -21,6 +21,8 @@ def add_debt(conn, entry):
     return "Debt saved."
 
 def add_payment(conn, entry):
+
+    customer_id = find_customer(conn, entry["person"])
     
     # unpaid debts, earliest due date first, no-due-date last
     debts = conn.execute(
@@ -39,14 +41,16 @@ def add_payment(conn, entry):
     left = entry["amount"]
     paid_on = entry["taken_on"] or date.today().isoformat()
     for debt_id, remaining in debts:
-        if left <= 0:
-            break
-        part = min(left, remaining)
+     if left > 0:
+        kind = entry.get("extra_kind")
+        if kind is None:
+            return f"Rs {left:g} extra, NOT saved. Advance or bonus?"
         conn.execute(
-            "INSERT INTO payments (debt_id, amount, payment_date) VALUES (?, ?, ?)",
-            (debt_id, part, paid_on),
+            "INSERT INTO advances (customer_id, amount, kind, paid_on) VALUES (?, ?, ?, ?)",
+            (customer_id, left, kind, paid_on),
         )
-        left -= part
+        return f"Rs {left:g} saved as {kind}."
+    return "Payment saved."
 
     if left > 0:
         return f"Rs {left} extra, NOT saved. Advance or bonus? Please check."

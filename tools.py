@@ -61,6 +61,40 @@ def late_customers():
         "days_late": (date.today() - date.fromisoformat(r[1])).days,
     } for r in rows]
 
+def preview_payment(name: str, amount: float):
+    """Look at what a payment would do. Saves nothing."""
+    balance = get_balance(name)
+    if "error" in balance:
+        return balance
+
+    owed = balance["total_remaining"]
+    result = {"customer": name, "amount": amount, "saved": False}
+
+    if owed > 0:
+        result["case"] = "pay_debt"
+        result["goes_to_debt"] = min(amount, owed)
+        result["extra"] = max(amount - owed, 0)
+        result["left_after"] = owed - result["goes_to_debt"]
+        return result
+
+    conn = get_connection()
+    rows = conn.execute("""
+        SELECT d.total_amount - COALESCE(SUM(p.amount), 0)
+        FROM debts d
+        JOIN customers c ON c.customer_id = d.customer_id
+        LEFT JOIN payments p ON p.debt_id = d.debt_id AND p.deleted_on = d.deleted_on
+        WHERE lower(c.name) = lower(?) AND d.deleted = 1
+        GROUP BY d.debt_id
+    """, (name,)).fetchall()
+    conn.close()
+
+    binned = sum(r[0] for r in rows if r[0] > 0)
+    if binned > 0:
+        result["case"] = "restore_first"
+        result["binned_unpaid"] = binned
+    else:
+        result["case"] = "advance_or_bonus"
+    return result
 
 if __name__ == "__main__":
     print(get_balance("Golu"))

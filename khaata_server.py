@@ -10,6 +10,10 @@ def get_balance(name: str) -> dict:
     debt and its due date. Use for questions like 'Golu ka kitna baaki hai?'."""
     return tools.get_balance(name)
 
+@mcp.tool()
+def preview_payment(name: str, amount: float) -> dict:
+    """Use when a customer has paid money. Only previews, saves nothing."""
+    return tools.preview_payment(name, amount)
 
 @mcp.tool()
 def list_late_customers() -> list:

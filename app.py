@@ -10,6 +10,7 @@ from ledger import get_connection
 from reminders import message
 from save import add_debt, add_payment
 from theme import apply_theme, header
+from tools import preview_payment 
 from trash import (delete_debt, delete_payment, restore_debt, restore_payment,
                    purge_debt, purge_payment)
 
@@ -30,6 +31,9 @@ def setup():
     for table in ("debts", "payments"):
         add_column(conn, table, "deleted", "INTEGER DEFAULT 0")
         add_column(conn, table, "deleted_on", "TEXT")
+        conn.execute("""CREATE TABLE IF NOT EXISTS advances (
+        advance_id INTEGER PRIMARY KEY,
+        customer_id INTEGER, amount REAL, kind TEXT, paid_on TEXT)""")
     conn.commit()
     conn.close()
 
@@ -140,25 +144,53 @@ with tab_entry:
         with st.container(border=True):
             st.write("**Did I understand correctly?**")
             st.table(entries)
-            if any("UNCLEAR" in str(e) for e in entries):
-                st.warning("A date is unclear. Please retype the entry.")
-            else:
-                col_a, col_b = st.columns(2)
-                if col_a.button("✅ Confirm and save"):
-                    conn = get_connection()
-                    results = []
-                    for e in entries:
-                        action = add_payment if e["type"] == "payment" else add_debt
-                        results.append(action(conn, e))
-                    conn.commit()
-                    conn.close()
-                    del st.session_state.entries
-                    st.session_state.flash = results
-                    st.rerun()
-                if col_b.button("❌ Cancel"):
-                    del st.session_state.entries
-                    st.rerun()
 
+            blocked = any("UNCLEAR" in str(e) for e in entries)
+            if blocked:
+                st.warning("A date is unclear. Please retype the entry.")
+
+            for i, e in enumerate(entries):
+                if e["type"] != "payment":
+                    continue
+                p = preview_payment(e["person"], e["amount"])
+                extra = 0
+                if "error" in p:
+                    st.warning(p["error"])
+                    blocked = True
+                elif p["case"] == "restore_first":
+                    st.warning(f"Rs {p['binned_unpaid']:g} ka udhaar Bin mein hai. "
+                               "Pehle restore kijiye.")
+                    blocked = True
+                elif p["case"] == "pay_debt":
+                    st.info(f"Rs {p['goes_to_debt']:g} udhaar mein jayega, "
+                            f"Rs {p['left_after']:g} baaki rahega.")
+                    extra = p["extra"]
+                else:
+                    extra = e["amount"]
+
+                if extra > 0:
+                    e["extra_kind"] = st.radio(
+                        f"Rs {extra:g} extra hai. Kya maanein?",
+                        ["advance", "bonus"], index=None,
+                        key=f"kind_{i}_{e['person']}_{extra}")
+                    if e["extra_kind"] is None:
+                        blocked = True
+
+            col_a, col_b = st.columns(2)
+            if not blocked and col_a.button("✅ Confirm and save"):
+                conn = get_connection()
+                results = []
+                for e in entries:
+                    action = add_payment if e["type"] == "payment" else add_debt
+                    results.append(action(conn, e))
+                conn.commit()
+                conn.close()
+                del st.session_state.entries
+                st.session_state.flash = results
+                st.rerun()
+            if col_b.button("❌ Cancel"):
+                del st.session_state.entries
+                st.rerun()
 # ---------------------------------------------------------------- tab 2: ledger
 with tab_ledger:
     if rows:
@@ -206,6 +238,22 @@ with tab_customer:
             )
         else:
             st.caption("Abhi tak koi payment nahi.")
+        conn = get_connection()
+        extras = conn.execute("""
+            SELECT a.paid_on, a.amount, a.kind
+            FROM advances a
+            JOIN customers c ON c.customer_id = a.customer_id
+            WHERE lower(c.name) = lower(?)
+            ORDER BY a.paid_on
+        """, (pick,)).fetchall()
+        conn.close()
+
+        if extras:
+            st.write("**Advance / Bonus**")
+            st.dataframe(
+                [{"Date": x[0], "Amount": x[1], "Type": x[2]} for x in extras],
+                width="stretch", hide_index=True,
+            )
     else:
         st.info("No customers yet.")
 
