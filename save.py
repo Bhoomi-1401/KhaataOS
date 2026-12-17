@@ -14,16 +14,38 @@ def add_debt(conn, entry):
         customer_id = conn.execute(
             "INSERT INTO customers (name) VALUES (?)", (entry["person"].title(),)
         ).lastrowid
-    conn.execute(
+
+    debt_id = conn.execute(
         "INSERT INTO debts (customer_id, total_amount, due_date) VALUES (?, ?, ?)",
         (customer_id, entry["amount"], entry["due"]),
-    )
+    ).lastrowid
+
+    left = entry["amount"]
+    used = 0
+    advances = conn.execute(
+        "SELECT advance_id, amount FROM advances "
+        "WHERE customer_id = ? AND kind = 'advance' AND amount > 0",
+        (customer_id,),
+    ).fetchall()
+    for advance_id, amount in advances:
+        part = min(left, amount)
+        if part <= 0:
+            break
+        conn.execute(
+            "INSERT INTO payments (debt_id, amount, payment_date) VALUES (?, ?, ?)",
+            (debt_id, part, date.today().isoformat()))
+        conn.execute("UPDATE advances SET amount = amount - ? WHERE advance_id = ?",
+                     (part, advance_id))
+        left -= part
+        used += part
+
+    if used:
+        return f"Debt saved. Rs {used:g} advance adjusted."
     return "Debt saved."
 
 def add_payment(conn, entry):
-
     customer_id = find_customer(conn, entry["person"])
-    
+
     # unpaid debts, earliest due date first, no-due-date last
     debts = conn.execute(
         """
@@ -40,20 +62,26 @@ def add_payment(conn, entry):
 
     left = entry["amount"]
     paid_on = entry["taken_on"] or date.today().isoformat()
+
+    # step 1: pay the debts
     for debt_id, remaining in debts:
-     if left > 0:
+        if left <= 0:
+            break
+        part = min(left, remaining)
+        conn.execute(
+            "INSERT INTO payments (debt_id, amount, payment_date) VALUES (?, ?, ?)",
+            (debt_id, part, paid_on))
+        left -= part
+
+    # step 2: whatever is left is extra (outside the loop)
+    if left > 0:
         kind = entry.get("extra_kind")
         if kind is None:
             return f"Rs {left:g} extra, NOT saved. Advance or bonus?"
         conn.execute(
             "INSERT INTO advances (customer_id, amount, kind, paid_on) VALUES (?, ?, ?, ?)",
-            (customer_id, left, kind, paid_on),
-        )
+            (customer_id, left, kind, paid_on))
         return f"Rs {left:g} saved as {kind}."
-    return "Payment saved."
-
-    if left > 0:
-        return f"Rs {left} extra, NOT saved. Advance or bonus? Please check."
     return "Payment saved."
 
 def save(text):

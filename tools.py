@@ -11,6 +11,16 @@ def _timing(due):
         return "aaj due hai"
     return f"{days} din baad due hai"
 
+def advance_balance(name):
+    conn = get_connection()
+    total = conn.execute("""
+        SELECT COALESCE(SUM(a.amount), 0) FROM advances a
+        JOIN customers c ON c.customer_id = a.customer_id
+        WHERE lower(c.name) = lower(?) AND a.kind = 'advance'
+    """, (name,)).fetchone()[0]
+    conn.close()
+    return total
+
 def get_balance(name):
     conn = get_connection()
     customer = conn.execute(

@@ -10,7 +10,7 @@ from ledger import get_connection
 from reminders import message
 from save import add_debt, add_payment
 from theme import apply_theme, header
-from tools import preview_payment 
+from tools import preview_payment, advance_balance 
 from trash import (delete_debt, delete_payment, restore_debt, restore_payment,
                    purge_debt, purge_payment)
 
@@ -151,6 +151,10 @@ with tab_entry:
 
             for i, e in enumerate(entries):
                 if e["type"] != "payment":
+                    adv = advance_balance(e["person"])
+                    if adv > 0:
+                        st.info(f"Rs {min(adv, e['amount']):g} advance is loan "
+                                "mein se kat jayega.")
                     continue
                 p = preview_payment(e["person"], e["amount"])
                 extra = 0
