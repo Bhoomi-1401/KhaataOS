@@ -24,6 +24,18 @@ FILLER = {"tak", "tkk", "the", "ko", "pe"}
 SPELLINGS = {"diwaali": "diwali", "deepawali": "diwali"}
 PAID = r"\b(diye|diya|lautaye|lautaya|wapas kiye|wapas kiya)\b"
 
+FRACTIONS = {"dedh": 1.5, "dhai": 2.5}
+UNITS = {"sau": 100, "lakh": 100000}
+
+def fix_fractions(text):
+    def to_number(match):
+        fraction = FRACTIONS[match.group(1).lower()]
+        unit = UNITS.get(match.group(2).lower(), 1000)  # anything else is hazar
+        return str(int(fraction * unit))
+
+    pattern = r"\b(dedh|dhai)\s+(sau|ha[zj]aa?r|lakh)\b"
+    return re.sub(pattern, to_number, text, flags=re.IGNORECASE)
+
 def tidy(entry, text):
     text = text.lower()
     for wrong, right in SPELLINGS.items():
@@ -62,6 +74,9 @@ def drop_total(entries):
     return entries
 
 def extract(text):
+    text = fix_fractions(text)
+    print("MODEL SEES:", text)
+    print("MODEL SEES:", text)
     reply = ollama.chat(
         model=MODEL,
         messages=[

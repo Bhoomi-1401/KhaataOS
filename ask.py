@@ -59,6 +59,9 @@ async def ask(question):
                                      "tool_name": call.function.name,
                                      "content": text})
 
+    if not log:
+        return ("Yeh sawaal khata ke data se nahi juda lagta. "
+                "Agar entry likhni hai to 'Naya entry' tab use kijiye."), log
     return answer or "Samajh nahi aaya, dobara poochhiye.", log
 
 
