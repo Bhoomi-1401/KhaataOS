@@ -30,9 +30,9 @@ SYSTEM += (
 
 
 def is_grounded(answer, note_texts):
-    """Every number in the answer must appear in the retrieved notes."""
-    source = " ".join(note_texts).lower()
-    return all(n in source for n in re.findall(r"\d+", answer))
+    """Every number in the answer must be a whole number found in the notes."""
+    source_numbers = set(re.findall(r"\d+", " ".join(note_texts)))
+    return all(n in source_numbers for n in re.findall(r"\d+", answer))
 
 async def ask(question):
     log = []
