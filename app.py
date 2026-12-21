@@ -1,7 +1,7 @@
 import asyncio
 from datetime import date
 from urllib.parse import quote
-
+from notes import add_note, list_notes
 import streamlit as st
 
 from ask import ask
@@ -127,9 +127,9 @@ c2.metric("Customers who owe", len({r[1] for r in rows}))
 c3.metric("Late payments", late)
 
 (tab_entry, tab_ledger, tab_customer, tab_remind,
- tab_entries, tab_bin, tab_ask) = st.tabs([
+ tab_entries, tab_bin, tab_ask, tab_notes) = st.tabs([
     "✍️ Naya entry", "📒 Ledger", "👤 Customer", "🔔 Reminders",
-    "🗂️ Entries", "🗑️ Bin", "💬 Sawaal",
+    "🗂️ Entries", "🗑️ Bin", "💬 Sawaal", "📝 Notes",
 ])
 
 # ---------------------------------------------------------------- tab 1: new entry
@@ -393,3 +393,48 @@ with tab_ask:
             answer, log = asyncio.run(ask(q))
         st.info(answer)
         st.caption("Tools used: " + (", ".join(log) or "none"))
+
+
+        # ---------------------------------------------------------------- tab 8: notes
+with tab_notes:
+    _, _, all_names = customer_history("")
+    if all_names:
+        pick = st.selectbox("Customer chunein", all_names, key="notes_customer")
+        conn = get_connection()
+        row = conn.execute(
+            "SELECT customer_id FROM customers WHERE lower(name) = lower(?)",
+            (pick,)).fetchone()
+        conn.close()
+        cid = row[0]
+
+        new_note = st.text_area("Naya note", key="note_box")
+        if st.button("Note save karo") and new_note.strip():
+            with st.spinner("Save ho raha hai..."):
+                result = add_note(cid, new_note)
+            if result["saved"]:
+                st.success("Note save ho gaya.")
+            else:
+                st.session_state.dup_note = (cid, new_note, result["similar"])
+
+        pending = st.session_state.get("dup_note")
+        if pending and pending[0] == cid:
+            with st.container(border=True):
+                st.warning(f"Aisa hi note pehle se hai: \"{pending[2]}\"")
+                a, b = st.columns(2)
+                if a.button("Phir bhi save karo", key="dup_yes"):
+                    add_note(cid, pending[1], force=True)
+                    del st.session_state.dup_note
+                    st.rerun()
+                if b.button("Nahi, rehne do", key="dup_no"):
+                    del st.session_state.dup_note
+                    st.rerun()
+
+        st.write("**Saved notes**")
+        notes = list_notes(cid)
+        if notes:
+            for created, txt in notes:
+                st.write(f"{created[:10]} · {txt}")
+        else:
+            st.caption("Abhi tak koi note nahi.")
+    else:
+        st.info("No customers yet.")

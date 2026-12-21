@@ -43,8 +43,13 @@ def add_debt(conn, entry):
         return f"Debt saved. Rs {used:g} advance adjusted."
     return "Debt saved."
 
+
+
 def add_payment(conn, entry):
     customer_id = find_customer(conn, entry["person"])
+    if customer_id is None:
+        return "Customer not found, not saved."
+
 
     # unpaid debts, earliest due date first, no-due-date last
     debts = conn.execute(

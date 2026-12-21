@@ -19,9 +19,24 @@ SYSTEM = (
     "You cannot save or change entries; if asked to, say so."
 )
 
+import re
+
+NO_NOTE_MSG = "Is customer ke liye koi note nahi mila."
+
+SYSTEM += (
+    " For questions about notes, answer only from what search_notes returned; "
+    "never add details that are not in the notes."
+)
+
+
+def is_grounded(answer, note_texts):
+    """Every number in the answer must appear in the retrieved notes."""
+    source = " ".join(note_texts).lower()
+    return all(n in source for n in re.findall(r"\d+", answer))
 
 async def ask(question):
     log = []
+    note_texts = []
     params = StdioServerParameters(
         command=sys.executable, args=["khaata_server.py"],
         env=dict(os.environ), cwd=HERE,
@@ -54,6 +69,8 @@ async def ask(question):
                     args = dict(call.function.arguments)
                     result = await session.call_tool(call.function.name, args)
                     text = "\n".join(p.text for p in result.content)
+                    if call.function.name == "search_notes":
+                        note_texts.append(text)
                     log.append(f"{call.function.name}({args})")
                     messages.append({"role": "tool",
                                      "tool_name": call.function.name,
@@ -62,8 +79,15 @@ async def ask(question):
     if not log:
         return ("Yeh sawaal khata ke data se nahi juda lagta. "
                 "Agar entry likhni hai to 'Naya entry' tab use kijiye."), log
-    return answer or "Samajh nahi aaya, dobara poochhiye.", log
 
+    if "search_notes" in " ".join(log):
+        found = [t for t in note_texts if t.strip() and "no notes" not in t.lower()]
+        if not found:
+            return NO_NOTE_MSG, log
+        if not is_grounded(answer, found):
+            return "Jawab notes se match nahi hua, dobara try karein.", log
+
+    return answer or "Samajh nahi aaya, dobara poochhiye.", log
 
 if __name__ == "__main__":
     while True:

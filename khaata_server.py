@@ -23,6 +23,32 @@ def list_late_customers() -> list:
     'kis kis ne abhi tak paise nahi diye?'."""
     return tools.late_customers()
 
+import sqlite3
+from pathlib import Path
+
+from notes import find_notes
+from save import find_customer
+
+DB_PATH = str(Path(__file__).parent / "khaata.db")
+
+@mcp.tool()
+def search_notes(customer_name: str, question: str) -> str:
+    """Search the shopkeeper's saved notes about ONE customer.
+    Use for questions about habits, promises or remarks that are not exact
+    balances, e.g. when someone usually pays or what to keep in mind.
+    Do NOT use for balances or dues; use get_balance for those."""
+    conn = sqlite3.connect(DB_PATH)
+    customer_id = find_customer(conn, customer_name)
+    conn.close()
+
+    if customer_id is None:
+        return "CUSTOMER_NOT_FOUND"
+
+    results = find_notes(customer_id, question)
+    if not results:
+        return "NO_NOTES_FOUND: there are no relevant notes about this customer."
+    return "\n".join(f"- {text}" for score, text in results)
+
 
 if __name__ == "__main__":
     mcp.run()
