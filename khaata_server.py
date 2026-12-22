@@ -23,7 +23,7 @@ def list_late_customers() -> list:
     'kis kis ne abhi tak paise nahi diye?'."""
     return tools.late_customers()
 
-import sqlite3
+from db import get_connection
 from pathlib import Path
 
 from notes import find_notes
@@ -37,7 +37,7 @@ def search_notes(customer_name: str, question: str) -> str:
     Use for questions about habits, promises or remarks that are not exact
     balances, e.g. when someone usually pays or what to keep in mind.
     Do NOT use for balances or dues; use get_balance for those."""
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     customer_id = find_customer(conn, customer_name)
     conn.close()
 

@@ -6,11 +6,11 @@ import streamlit as st
 
 from ask import ask
 from extract import extract_and_resolve
-from ledger import get_connection
+from db import get_connection
 from reminders import message
 from save import add_debt, add_payment
 from theme import apply_theme, header
-from tools import preview_payment, advance_balance 
+from tools import preview_payment, advance_balance
 from trash import (delete_debt, delete_payment, restore_debt, restore_payment,
                    purge_debt, purge_payment)
 
@@ -19,25 +19,6 @@ apply_theme()
 
 
 # ---------------------------------------------------------------- database
-def add_column(conn, table, col, ddl):
-    cols = [r[1] for r in conn.execute(f"PRAGMA table_info({table})")]
-    if col not in cols:
-        conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
-
-
-def setup():
-    conn = get_connection()
-    conn.execute("CREATE TABLE IF NOT EXISTS reminders_sent (debt_id INTEGER, sent_on TEXT)")
-    for table in ("debts", "payments"):
-        add_column(conn, table, "deleted", "INTEGER DEFAULT 0")
-        add_column(conn, table, "deleted_on", "TEXT")
-        conn.execute("""CREATE TABLE IF NOT EXISTS advances (
-        advance_id INTEGER PRIMARY KEY,
-        customer_id INTEGER, amount REAL, kind TEXT, paid_on TEXT)""")
-    conn.commit()
-    conn.close()
-
-
 def load_ledger():
     conn = get_connection()
     rows = conn.execute("""
@@ -48,8 +29,8 @@ def load_ledger():
         JOIN customers c ON c.customer_id = d.customer_id
         LEFT JOIN payments p ON p.debt_id = d.debt_id AND p.deleted = 0
         WHERE d.deleted = 0
-        GROUP BY d.debt_id
-        HAVING remaining > 0
+        GROUP BY d.debt_id, c.name
+        HAVING d.total_amount - COALESCE(SUM(p.amount), 0) > 0
         ORDER BY d.due_date IS NULL, d.due_date
     """).fetchall()
     sent_today = {
@@ -111,7 +92,6 @@ def run(fn, *args):
 
 
 # ---------------------------------------------------------------- page top
-setup()
 rows, sent_today = load_ledger()
 
 header()
@@ -311,7 +291,7 @@ with tab_entries:
         FROM debts d JOIN customers c ON c.customer_id = d.customer_id
         WHERE d.deleted = 0 ORDER BY d.debt_id DESC""").fetchall()
     all_pays = conn.execute("""
-        SELECT p.rowid, c.name, p.amount, p.payment_date
+        SELECT p.payment_id, c.name, p.amount, p.payment_date
         FROM payments p
         JOIN debts d ON d.debt_id = p.debt_id
         JOIN customers c ON c.customer_id = d.customer_id
@@ -356,7 +336,7 @@ with tab_bin:
         FROM debts d JOIN customers c ON c.customer_id = d.customer_id
         WHERE d.deleted = 1 ORDER BY d.deleted_on DESC""").fetchall()
     bin_pays = conn.execute("""
-        SELECT p.rowid, c.name, p.amount, p.deleted_on
+        SELECT p.payment_id, c.name, p.amount, p.deleted_on
         FROM payments p
         JOIN debts d ON d.debt_id = p.debt_id
         JOIN customers c ON c.customer_id = d.customer_id

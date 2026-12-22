@@ -1,11 +1,7 @@
-import sqlite3
+from datetime import date
+from db import get_connection
 
-DB_FILE = "khaata.db"
-
-def get_connection():
-    conn = sqlite3.connect(DB_FILE)
-    conn.execute("PRAGMA foreign_keys = ON")
-    return conn
+DB_FILE = "khaata.db"   # old SQLite file, no longer used here
 
 def debt_status(customer_id):
     conn = get_connection()
@@ -18,7 +14,7 @@ def debt_status(customer_id):
                CASE
                    WHEN d.due_date IS NULL THEN 'no due date'
                    WHEN COALESCE(SUM(p.amount), 0) >= d.total_amount THEN 'on time'
-                   WHEN d.due_date < date('now') THEN 'late'
+                   WHEN d.due_date < ? THEN 'late'
                    ELSE 'pending'
                END AS status
         FROM debts d
@@ -28,7 +24,7 @@ def debt_status(customer_id):
         WHERE d.customer_id = ?
         GROUP BY d.debt_id
         """,
-        (customer_id,),
+        (date.today().isoformat(), customer_id),
     )
     rows = cur.fetchall()
     conn.close()

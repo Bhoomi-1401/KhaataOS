@@ -1,6 +1,6 @@
 import json
 import math
-import sqlite3
+from db import get_connection
 
 import ollama
 
@@ -24,15 +24,7 @@ DUPLICATE_SCORE = 0.78  # first guess, we will tune it with real scores
 
 
 def _ensure_table(conn):
-    conn.execute(
-        """CREATE TABLE IF NOT EXISTS notes (
-               id          INTEGER PRIMARY KEY AUTOINCREMENT,
-               customer_id INTEGER,
-               note_text   TEXT NOT NULL,
-               embedding   TEXT NOT NULL,
-               created_at  TEXT DEFAULT CURRENT_TIMESTAMP
-           )"""
-    )
+    pass  # the table is created once by setup_neon.py
 
 
 def add_note(customer_id, text, force=False):
@@ -41,7 +33,7 @@ def add_note(customer_id, text, force=False):
         return {"saved": False, "reason": "empty"}
 
     vec = embed(text)
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     _ensure_table(conn)
 
     if not force:
@@ -69,7 +61,7 @@ def add_note(customer_id, text, force=False):
 
 
 def list_notes(customer_id):
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     _ensure_table(conn)
     rows = conn.execute(
         "SELECT created_at, note_text FROM notes "
@@ -83,7 +75,7 @@ def list_notes(customer_id):
 
 def find_notes(customer_id, question, top_k=3, min_score=0.5):
     q = embed(question)
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     rows = conn.execute(
         "SELECT note_text, embedding FROM notes WHERE customer_id = ?",
         (customer_id,),                                 # customer filter

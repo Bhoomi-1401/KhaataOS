@@ -9,16 +9,15 @@ def find_customer(conn, name):
     return row[0] if row else None
 
 def add_debt(conn, entry):
-    customer_id = find_customer(conn, entry["person"])
-    if customer_id is None:
-        customer_id = conn.execute(
-            "INSERT INTO customers (name) VALUES (?)", (entry["person"].title(),)
-        ).lastrowid
+    customer_id = conn.execute(
+            "INSERT INTO customers (name) VALUES (?) RETURNING customer_id",
+            (entry["person"].title(),)
+        ).fetchone()[0]
 
     debt_id = conn.execute(
-        "INSERT INTO debts (customer_id, total_amount, due_date) VALUES (?, ?, ?)",
+        "INSERT INTO debts (customer_id, total_amount, due_date) VALUES (?, ?, ?) RETURNING debt_id",
         (customer_id, entry["amount"], entry["due"]),
-    ).lastrowid
+    ).fetchone()[0]
 
     left = entry["amount"]
     used = 0

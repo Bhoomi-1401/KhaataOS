@@ -1,10 +1,9 @@
 import json
 import re
 from datetime import date
-import ollama
+from llm import chat
 from dates import get_date
 
-MODEL = "qwen3:8b"
 
 SYSTEM = """You extract ledger entries from a shopkeeper's Hinglish message.
 Return ONLY JSON: {"entries": [{"person": str, "amount": number, "type": "new_debt" or "payment", "taken_on": str or null, "due": str or null}]}
@@ -75,19 +74,18 @@ def drop_total(entries):
 
 def extract(text):
     text = fix_fractions(text)
-    print("MODEL SEES:", text)
-    print("MODEL SEES:", text)
-    reply = ollama.chat(
-        model=MODEL,
-        messages=[
+    message = chat(
+        [
             {"role": "system", "content": SYSTEM},
             {"role": "user", "content": text},
         ],
-        format="json",
-        think=False,
-        options={"temperature": 0},
+        extra_body={"chat_template_kwargs": {"enable_thinking": False}},
     )
-    result = json.loads(reply["message"]["content"])
+    reply = message.content or ""
+    found = re.search(r"\{.*\}", reply, re.DOTALL)   # from first { to last }
+    if not found:
+        raise ValueError(f"Model did not return JSON: {reply[:200]}")
+    result = json.loads(found.group())
     for entry in result["entries"]:
         tidy(entry, text)
     share_taken_on(result["entries"])

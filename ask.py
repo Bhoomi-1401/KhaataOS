@@ -1,13 +1,13 @@
 import asyncio
 import os
 import sys
+import json
 
-import ollama
+from llm import chat
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MODEL = "qwen3:8b"
 SYSTEM = (
     "You are an assistant for a shopkeeper's udhaar khata. "
     "Always use the tools to get real data and never guess amounts or names. "
@@ -59,21 +59,27 @@ async def ask(question):
 
             answer = ""
             for _ in range(5):
-                response = ollama.chat(model=MODEL, messages=messages,
-                                       tools=tools, think=False)
-                messages.append(response.message)
-                if not response.message.tool_calls:
-                    answer = (response.message.content or "").strip()
+                message = chat(
+                    messages, tools=tools,
+                    extra_body={"chat_template_kwargs": {"enable_thinking": False}},
+                )
+                if not message.tool_calls:
+                    answer = (message.content or "").strip()
                     break
-                for call in response.message.tool_calls:
-                    args = dict(call.function.arguments)
+                messages.append({
+                    "role": "assistant",
+                    "content": message.content or "",
+                    "tool_calls": [c.model_dump() for c in message.tool_calls],
+                })
+                for call in message.tool_calls:
+                    args = json.loads(call.function.arguments or "{}")
                     result = await session.call_tool(call.function.name, args)
                     text = "\n".join(p.text for p in result.content)
                     if call.function.name == "search_notes":
                         note_texts.append(text)
                     log.append(f"{call.function.name}({args})")
                     messages.append({"role": "tool",
-                                     "tool_name": call.function.name,
+                                     "tool_call_id": call.id,   # links answer to request
                                      "content": text})
 
     if not log:
