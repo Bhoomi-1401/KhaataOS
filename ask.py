@@ -27,7 +27,10 @@ SYSTEM += (
     " For questions about notes, answer only from what search_notes returned; "
     "never add details that are not in the notes."
 )
-
+SYSTEM += (
+    " If the notes do not directly answer the question, "
+    "reply with exactly NOT_IN_NOTES and nothing else."
+)
 
 def is_grounded(answer, note_texts):
     """Every number in the answer must be a whole number found in the notes."""
@@ -89,6 +92,8 @@ async def ask(question):
     if "search_notes" in " ".join(log):
         found = [t for t in note_texts if t.strip() and "no notes" not in t.lower()]
         if not found:
+            return NO_NOTE_MSG, log
+        if "NOT_IN_NOTES" in answer:
             return NO_NOTE_MSG, log
         if not is_grounded(answer, found):
             return "Jawab notes se match nahi hua, dobara try karein.", log

@@ -2,16 +2,11 @@ import json
 import math
 from db import get_connection
 
-import ollama
-
 DB_PATH = "khaata.db"      # use the same path your other files use
-EMBED_MODEL = "bge-m3"
 
 
-def embed(text):
-    resp = ollama.embed(model=EMBED_MODEL, input=text)
-    return resp["embeddings"][0]
 
+from embedder import embed_query, embed_passage
 
 def cosine(a, b):
     dot = sum(x * y for x, y in zip(a, b))
@@ -20,7 +15,7 @@ def cosine(a, b):
     return dot / (norm_a * norm_b)
 
 
-DUPLICATE_SCORE = 0.78  # first guess, we will tune it with real scores
+DUPLICATE_SCORE = 0.97  # first guess, we will tune it with real scores
 
 
 def _ensure_table(conn):
@@ -32,7 +27,7 @@ def add_note(customer_id, text, force=False):
     if not text:
         return {"saved": False, "reason": "empty"}
 
-    vec = embed(text)
+    vec = embed_passage(text)
     conn = get_connection()
     _ensure_table(conn)
 
@@ -73,8 +68,8 @@ def list_notes(customer_id):
  
 
 
-def find_notes(customer_id, question, top_k=3, min_score=0.5):
-    q = embed(question)
+def find_notes(customer_id, question, top_k=3, min_score=0.0):
+    q = embed_query(question)
     conn = get_connection()
     rows = conn.execute(
         "SELECT note_text, embedding FROM notes WHERE customer_id = ?",

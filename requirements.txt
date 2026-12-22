@@ -2,3 +2,6 @@ mcp[cli]<2
 ollama
 streamlit
 holidays
+sentence-transformers
+openai
+psycopg[binary]
