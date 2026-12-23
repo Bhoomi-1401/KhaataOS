@@ -1,9 +1,6 @@
-import tomllib
-from pathlib import Path
 import psycopg
 from psycopg.types.numeric import FloatLoader
-
-SECRETS = Path(__file__).parent / ".streamlit" / "secrets.toml"
+from config import get_secret
 
 class QmarkCursor(psycopg.Cursor):
     def execute(self, query, params=None, **kwargs):
@@ -12,8 +9,7 @@ class QmarkCursor(psycopg.Cursor):
         return super().execute(query, params, **kwargs)
 
 def get_connection():
-    with open(SECRETS, "rb") as f:
-        url = tomllib.load(f)["DATABASE_URL"]
+    url = get_secret("DATABASE_URL")
     conn = psycopg.connect(url, cursor_factory=QmarkCursor)
     conn.adapters.register_loader("numeric", FloatLoader)
     return conn
